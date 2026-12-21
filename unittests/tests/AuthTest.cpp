@@ -428,6 +428,13 @@ TEST(Auth, AuthBypassStrictNetworkParsing)
 	for (const char *invalid : { "",
 		     "localhost",
 		     "127.1",
+		     "127.0.1",
+		     "2130706433",
+		     "0177.0.0.1",
+		     "0x7f.0.0.1",
+		     "127.0.0.1:4713",
+		     "[::1]:4713",
+		     "::ffff:127.1",
 		     "127.0.0.1/",
 		     "192.0.2.1/24",
 		     "192.0.2.0/-1",
@@ -439,7 +446,7 @@ TEST(Auth, AuthBypassStrictNetworkParsing)
 		     "::1/64",
 		     "fe80::1%1",
 		     "::ffff:0.0.0.0/96" }) {
-		ASSERT_FALSE(list.Add(invalid));
+		ASSERT_TRUE_M(!list.Add(invalid), wxString("Accepted invalid address: ") + invalid);
 	}
 	ASSERT_TRUE(list.Empty());
 	ASSERT_TRUE(list.Add("::ffff:192.0.2.128/121"));
@@ -456,6 +463,8 @@ TEST(Auth, AuthBypassBrowserOrigin)
 	ASSERT_TRUE(AllowBypassOrigin("[::1]:4713", "", ""));
 	ASSERT_TRUE(AllowBypassOrigin("192.0.2.1", "", "none"));
 	ASSERT_FALSE(AllowBypassOrigin("", "", ""));
+	ASSERT_FALSE(AllowBypassOrigin("127.1:4713", "", ""));
+	ASSERT_FALSE(AllowBypassOrigin("[127.0.0.1]", "", ""));
 	ASSERT_FALSE(AllowBypassOrigin("site.example", "http://site.example", "same-origin"));
 	ASSERT_FALSE(AllowBypassOrigin("127.0.0.1", "null", ""));
 	ASSERT_FALSE(AllowBypassOrigin("127.0.0.1", "http://localhost", ""));

@@ -31,12 +31,38 @@ namespace webapi
 
 namespace ip = boost::asio::ip;
 
+namespace
+{
+// Winsock accepts IPv4 shorthand such as 127.1 and can read a port as part of
+// an address. Require dotted decimal, including the IPv4 tail of an IPv6 literal.
+bool ParseLiteral(const std::string &text, ip::address &addr)
+{
+	if (text.empty() || text.find_first_not_of("0123456789abcdefABCDEF:.") != std::string::npos) {
+		return false;
+	}
+	boost::system::error_code ec;
+	const auto colon = text.rfind(':');
+	if (colon == std::string::npos) {
+		addr = ip::make_address_v4(text, ec);
+		return !ec && addr.to_string() == text;
+	}
+	if (text.find('.') != std::string::npos) {
+		const auto tail = text.substr(colon + 1);
+		const auto v4 = ip::make_address_v4(tail, ec);
+		if (ec || v4.to_string() != tail) {
+			return false;
+		}
+	}
+	addr = ip::make_address_v6(text, ec);
+	return !ec;
+}
+} // namespace
+
 bool AuthBypass::Add(const std::string &entry)
 {
 	const auto slash = entry.find('/');
-	boost::system::error_code ec;
-	const auto addr = ip::make_address(entry.substr(0, slash), ec);
-	if (ec || entry.find('%') != std::string::npos) {
+	ip::address addr;
+	if (!ParseLiteral(entry.substr(0, slash), addr)) {
 		return false;
 	}
 	const unsigned short width = addr.is_v4() ? 32 : 128;
@@ -81,9 +107,8 @@ bool AuthBypass::Add(const std::string &entry)
 
 bool AuthBypass::Contains(const std::string &peer) const
 {
-	boost::system::error_code ec;
-	const auto addr = ip::make_address(peer, ec);
-	if (ec) {
+	ip::address addr;
+	if (!ParseLiteral(peer, addr)) {
 		return false;
 	}
 	if (addr.is_v4() || addr.to_v6().is_v4_mapped()) {
@@ -132,13 +157,12 @@ bool AllowBypassOrigin(const std::string &host,
 	if (name == "localhost") {
 		return true;
 	}
-	boost::system::error_code ec;
-	if (bracketed && name.back() == ']') {
-		ip::make_address_v6(name.substr(1, name.size() - 2), ec);
-	} else {
-		ip::make_address_v4(name, ec);
+	ip::address addr;
+	if (bracketed) {
+		return name.back() == ']' && ParseLiteral(name.substr(1, name.size() - 2), addr) &&
+		       addr.is_v6();
 	}
-	return !ec;
+	return ParseLiteral(name, addr) && addr.is_v4();
 }
 
 } // namespace webapi
