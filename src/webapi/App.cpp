@@ -534,6 +534,11 @@ void CamuleapiApp::TextShell(const wxString & /*prompt*/)
 		return;
 	}
 
+	if (!m_apiConfig.AuthCfg().bypass.Empty()) {
+		webapi::CLogDiagnostic(LogLevel::Warning, "Auth")
+			<< "AuthBypassAllowlist grants passwordless admin access to the Web UI and API. "
+			   "All clients behind a listed proxy share this access.\n";
+	}
 	const webapi::ProxyAuthPolicy &proxy = m_apiConfig.AuthCfg().proxy;
 	if (proxy.Enabled()) {
 		std::string trusted;

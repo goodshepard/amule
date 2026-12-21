@@ -237,6 +237,41 @@ ssh -N -L 4713:127.0.0.1:4713 you@your-amule-box
 
 The API is then at `http://127.0.0.1:4713` on your own machine.
 
+### Passwordless access from trusted addresses
+
+To skip the Web UI and API login on the same machine, add the following
+to `amuleapi.conf` and restart amuleapi.
+
+```ini
+[Auth]
+AuthBypassEnabled=1
+AuthBypassAllowlist=127.0.0.1,::1
+```
+
+**Anyone connecting from a listed address can read shared files and delete
+completed files.** This includes other users on the same machine and anyone
+connecting through the SSH tunnel above. There is no session to sign out of.
+Remove the address or set `AuthBypassEnabled=0` and restart to revoke access.
+
+The bypass is off by default. An empty list grants no access. You can mix
+IPv4 and IPv6 addresses and networks, e.g. `192.0.2.15,2001:db8:42::/64`.
+When enabled, amuleapi refuses to start if an entry is invalid, has a zero
+prefix length or has host bits set. Use `192.0.2.0/24` for the network
+and `192.0.2.15` for one machine.
+
+Open the UI by IP address or `localhost`. To use a hostname, set
+`AuthBypassHost=amule.example.com` to match the browser's `Host` header,
+including any non-default port. The client still has to be on the list.
+The listener, EC login and password requirement for non-loopback binds
+stay the same.
+
+amuleapi sees the proxy's address, regardless of `X-Forwarded-For`.
+Listing a proxy gives admin access to everyone it forwards. Have it check
+every request, including file downloads and events, preserve `Host` and
+`Origin`, and strip its own login credentials. To pass a user name or
+assign the guest role, use the proxy settings below. An address cannot
+appear in both lists while both features are active.
+
 ### Signing in at the proxy
 
 If the proxy already asks users to sign in (nginx basic auth, or a single
@@ -337,6 +372,9 @@ LoginLockoutSeconds=300   ; ...locks that address out for this long
 TokenFailureWindowSeconds=60
 TokenFailureThreshold=30  ; same, for rejected tokens on any other endpoint
 TokenLockoutSeconds=300
+AuthBypassEnabled=0
+AuthBypassAllowlist=      ; comma-separated IP addresses or CIDRs
+AuthBypassHost=           ; optional exact named Host, including non-default port
 ProxyAuthHeader=          ; user header from a signed-in proxy, e.g. Remote-User
 ProxyAuthTrustedAddresses= ; the proxy's addresses, e.g. 127.0.0.1,::1
 ProxyAuthRole=admin       ; role for every user the proxy lets in
